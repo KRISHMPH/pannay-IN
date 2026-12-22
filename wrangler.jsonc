@@ -1,0 +1,23 @@
+{
+  "name": "pannay-web",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2025-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pannay-db",
+      "database_id": "859506f6-3b2f-4859-bfc7-ce3388e2f37b"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "NOTES_BUCKET",
+      "bucket_name": "pannay-notes"
+    }
+  ]
+}

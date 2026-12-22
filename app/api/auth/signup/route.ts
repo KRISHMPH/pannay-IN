@@ -4,8 +4,24 @@ import { hashPassword, createSessionToken, setSessionCookie } from "@/lib/auth";
 
 export async function POST(req: Request) {
   try {
-    const { full_name, phone, email, password, referred_by } = await req.json();
-    if (!full_name || !email || !password) {
+    const body: unknown = await req.json();
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "Name, email aur password zaroori hai." }, { status: 400 });
+    }
+    const { full_name, phone, email, password, referred_by } = body as {
+      full_name?: unknown;
+      phone?: unknown;
+      email?: unknown;
+      password?: unknown;
+      referred_by?: unknown;
+    };
+    if (
+      typeof full_name !== "string" || !full_name ||
+      typeof email !== "string" || !email ||
+      typeof password !== "string" || !password ||
+      (phone !== undefined && typeof phone !== "string") ||
+      (referred_by !== undefined && typeof referred_by !== "string")
+    ) {
       return NextResponse.json({ error: "Name, email aur password zaroori hai." }, { status: 400 });
     }
 
@@ -26,7 +42,7 @@ export async function POST(req: Request) {
       .run();
 
     // Credit Rs 10 referral bonus to referrer if valid
-    if (referred_by) {
+    if (typeof referred_by === "string" && referred_by.trim()) {
       await env.DB.prepare("UPDATE users SET wallet_balance = wallet_balance + 10 WHERE referral_code = ?")
         .bind(referred_by.trim().toUpperCase())
         .run();

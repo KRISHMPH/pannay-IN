@@ -9,6 +9,7 @@ export async function GET() {
       `SELECT notes.id, notes.title, notes.description, notes.price, notes.created_at, users.full_name as seller_name
        FROM notes
        LEFT JOIN users ON notes.seller_id = users.id
+       WHERE notes.status = 'approved'
        ORDER BY notes.created_at DESC`
     ).all();
 
@@ -26,9 +27,17 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Notes upload karne ke liye login karo." }, { status: 401 });
     }
 
+    const user = await env.DB.prepare("SELECT is_blocked FROM users WHERE id = ?")
+      .bind(session.id)
+      .first<{ is_blocked: number }>();
+    if (!user || user.is_blocked === 1) {
+      return NextResponse.json({ error: "This account cannot upload notes." }, { status: 403 });
+    }
+
     const formData = await req.formData();
     const title = String(formData.get("title") || "").trim();
     const description = String(formData.get("description") || "").trim();
+    const category = String(formData.get("category") || "General").trim() || "General";
     const price = Number(formData.get("price") || 0);
     const file = formData.get("file") as File | null;
 
@@ -45,9 +54,9 @@ export async function POST(req: Request) {
     });
 
     await env.DB.prepare(
-      "INSERT INTO notes (id, seller_id, title, description, price, file_key) VALUES (?, ?, ?, ?, ?, ?)"
+      "INSERT INTO notes (id, seller_id, title, description, price, file_key, status, category) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)"
     )
-      .bind(noteId, session.id, title, description, Math.max(0, Math.round(price)), fileKey)
+      .bind(noteId, session.id, title, description, Math.max(0, Math.round(price)), fileKey, category)
       .run();
 
     return NextResponse.json({ success: true, id: noteId });

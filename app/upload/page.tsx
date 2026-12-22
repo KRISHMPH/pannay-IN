@@ -32,7 +32,7 @@ export default function UploadPage() {
         method: "POST",
         body: formData,
       });
-      const data = await res.json();
+      const data = (await res.json()) as { error?: string };
       if (res.status === 401) {
         router.push("/login");
         return;

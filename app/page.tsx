@@ -4,8 +4,24 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileText, ShieldCheck, IndianRupee, Search } from "lucide-react";
 
+interface NoteCard {
+  id: string;
+  title: string;
+  description: string | null;
+  price: number;
+  seller_name: string | null;
+}
+
+interface NotesResponse {
+  notes?: NoteCard[];
+}
+
+interface OrderResponse {
+  error?: string;
+}
+
 export default function HomePage() {
-  const [notes, setNotes] = useState<any[]>([]);
+  const [notes, setNotes] = useState<NoteCard[]>([]);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [buyingId, setBuyingId] = useState<string | null>(null);
@@ -13,7 +29,7 @@ export default function HomePage() {
 
   useEffect(() => {
     fetch("/api/notes")
-      .then((r) => r.json())
+      .then((r) => r.json() as Promise<NotesResponse>)
       .then((d) => setNotes(d.notes || []))
       .finally(() => setLoading(false));
   }, []);
@@ -26,7 +42,7 @@ export default function HomePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ note_id: noteId }),
       });
-      const data = await res.json();
+      const data = (await res.json()) as OrderResponse;
       if (res.status === 401) {
         router.push("/login");
         return;

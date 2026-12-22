@@ -2,6 +2,13 @@ import { NextResponse } from "next/server";
 import { getEnv } from "@/lib/cloudflare";
 import { getSessionUser } from "@/lib/auth";
 
+interface OrderNote {
+  id: string;
+  seller_id: string;
+  price: number;
+  status: string;
+}
+
 export async function GET() {
   try {
     const env = await getEnv();
@@ -44,10 +51,26 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Order karne ke liye login karo." }, { status: 401 });
     }
 
-    const { note_id } = await req.json();
-    const note: any = await env.DB.prepare("SELECT * FROM notes WHERE id = ?").bind(note_id).first();
+    const body: unknown = await req.json();
+    if (!body || typeof body !== "object" || !("note_id" in body) || typeof body.note_id !== "string") {
+      return NextResponse.json({ error: "A note id is required." }, { status: 400 });
+    }
+    const note_id = body.note_id;
+    const user = await env.DB.prepare("SELECT is_blocked FROM users WHERE id = ?")
+      .bind(session.id)
+      .first<{ is_blocked: number }>();
+    if (!user || user.is_blocked === 1) {
+      return NextResponse.json({ error: "This account cannot place orders." }, { status: 403 });
+    }
+
+    const note = await env.DB.prepare("SELECT id, seller_id, price, status FROM notes WHERE id = ?")
+      .bind(note_id)
+      .first<OrderNote>();
     if (!note) {
       return NextResponse.json({ error: "Note nahi mila." }, { status: 404 });
+    }
+    if (note.status !== "approved") {
+      return NextResponse.json({ error: "This note is not available for purchase." }, { status: 404 });
     }
 
     const orderId = crypto.randomUUID();

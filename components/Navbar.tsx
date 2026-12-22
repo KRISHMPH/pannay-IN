@@ -3,15 +3,24 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BookOpen, Upload, LayoutDashboard, LogOut, LogIn } from "lucide-react";
+import { BookOpen, Upload, LayoutDashboard, LogOut, LogIn, ShieldCheck } from "lucide-react";
+
+interface NavbarUser {
+  wallet_balance: number;
+  role: string;
+}
+
+interface UserResponse {
+  user?: NavbarUser | null;
+}
 
 export default function Navbar() {
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<NavbarUser | null>(null);
   const router = useRouter();
 
   useEffect(() => {
     fetch("/api/auth/me")
-      .then((r) => r.json())
+      .then((r) => r.json() as Promise<UserResponse>)
       .then((d) => setUser(d.user || null))
       .catch(() => {});
   }, []);
@@ -45,6 +54,12 @@ export default function Navbar() {
                 <LayoutDashboard className="w-4 h-4" />
                 <span>₹{user.wallet_balance || 0}</span>
               </Link>
+              {user.role === "admin" && (
+                <Link href="/admin" aria-label="Admin panel" className="inline-flex items-center gap-1 rounded-lg bg-gray-800 px-2 py-1.5 text-xs text-cyan-300 hover:bg-gray-700 sm:px-3 sm:text-sm">
+                  <ShieldCheck className="h-4 w-4" />
+                  <span className="hidden sm:inline">Admin</span>
+                </Link>
+              )}
               <button onClick={handleLogout} className="p-2 rounded-lg text-gray-400 hover:text-red-400 hover:bg-gray-800 transition" title="Logout">
                 <LogOut className="w-4 h-4" />
               </button>

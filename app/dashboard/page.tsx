@@ -4,23 +4,53 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Wallet, Gift, Download, Copy, Check } from "lucide-react";
 
+interface DashboardUser {
+  id: string;
+  full_name: string;
+  referral_code: string;
+  wallet_balance: number;
+  role: string;
+}
+
+interface PurchasedNote {
+  order_id: string;
+  note_id: string;
+  title: string;
+  amount: number;
+}
+
+interface UploadedNote {
+  id: string;
+  title: string;
+  price: number;
+}
+
+interface UserResponse {
+  user?: DashboardUser | null;
+}
+
+interface OrdersResponse {
+  purchased?: PurchasedNote[];
+  uploaded?: UploadedNote[];
+}
+
 export default function DashboardPage() {
-  const [user, setUser] = useState<any>(null);
-  const [purchased, setPurchased] = useState<any[]>([]);
-  const [uploaded, setUploaded] = useState<any[]>([]);
+  const [user, setUser] = useState<DashboardUser | null>(null);
+  const [purchased, setPurchased] = useState<PurchasedNote[]>([]);
+  const [uploaded, setUploaded] = useState<UploadedNote[]>([]);
   const [copied, setCopied] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
     fetch("/api/auth/me")
-      .then((r) => r.json())
+      .then((r) => r.json() as Promise<UserResponse>)
       .then((d) => {
         if (!d.user) {
           router.push("/login");
           return;
         }
         setUser(d.user);
-        return fetch("/api/orders").then((r) => r.json());
+        return fetch("/api/orders").then((r) => r.json() as Promise<OrdersResponse>);
       })
       .then((orders) => {
         if (orders) {

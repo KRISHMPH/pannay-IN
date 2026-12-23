@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { BookOpen, Upload, LayoutDashboard, LogOut, LogIn, ShieldCheck } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { BookOpen, LayoutDashboard, LogIn, LogOut, ShieldCheck, Upload, Users } from "lucide-react";
+import PannayLogo from "@/components/PannayLogo";
 
 interface NavbarUser {
   wallet_balance: number;
@@ -14,64 +15,76 @@ interface UserResponse {
   user?: NavbarUser | null;
 }
 
+const mobileItems = [
+  { href: "/", label: "Explore", Icon: BookOpen },
+  { href: "/upload", label: "Upload", Icon: Upload },
+  { href: "/refer", label: "Refer", Icon: Users },
+  { href: "/dashboard", label: "Dashboard", Icon: LayoutDashboard },
+];
+
 export default function Navbar() {
   const [user, setUser] = useState<NavbarUser | null>(null);
+  const pathname = usePathname();
   const router = useRouter();
 
   useEffect(() => {
     fetch("/api/auth/me")
-      .then((r) => r.json() as Promise<UserResponse>)
-      .then((d) => setUser(d.user || null))
-      .catch(() => {});
-  }, []);
+      .then((response) => response.json() as Promise<UserResponse>)
+      .then((data) => setUser(data.user || null))
+      .catch(() => setUser(null));
+  }, [pathname]);
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
     setUser(null);
-    router.push("/login");
+    router.push("/");
     router.refresh();
   }
 
   return (
-    <nav className="border-b border-gray-800 bg-[#0B1120]/90 backdrop-blur sticky top-0 z-50">
-      <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-2 font-bold text-xl tracking-tight">
-          <BookOpen className="w-6 h-6 text-cyan-400" />
-          <span>
-            PANNAY<span className="text-amber-400">.IN</span>
-          </span>
-        </Link>
-
-        <div className="flex items-center gap-3 text-sm">
-          <Link href="/upload" className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 transition">
-            <Upload className="w-4 h-4 text-cyan-400" />
-            <span className="hidden sm:inline">Sell Notes</span>
-          </Link>
-
-          {user ? (
-            <>
-              <Link href="/dashboard" className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-500/20 transition">
-                <LayoutDashboard className="w-4 h-4" />
-                <span>₹{user.wallet_balance || 0}</span>
-              </Link>
-              {user.role === "admin" && (
-                <Link href="/admin" aria-label="Admin panel" className="inline-flex items-center gap-1 rounded-lg bg-gray-800 px-2 py-1.5 text-xs text-cyan-300 hover:bg-gray-700 sm:px-3 sm:text-sm">
-                  <ShieldCheck className="h-4 w-4" />
-                  <span className="hidden sm:inline">Admin</span>
+    <>
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-slate-950/85 backdrop-blur-xl">
+        <nav className="mx-auto flex h-[68px] max-w-6xl items-center justify-between gap-4 px-4" aria-label="Main navigation">
+          <PannayLogo />
+          <div className="hidden items-center gap-1 text-sm md:flex">
+            <Link href="/" className="rounded-lg px-3 py-2 text-slate-300 hover:bg-white/5 hover:text-white">Explore</Link>
+            <Link href="/upload" className="rounded-lg px-3 py-2 text-slate-300 hover:bg-white/5 hover:text-white">Upload</Link>
+            <Link href="/refer" className="rounded-lg px-3 py-2 text-slate-300 hover:bg-white/5 hover:text-white">Refer &amp; Earn</Link>
+          </div>
+          <div className="flex items-center gap-2">
+            {user ? (
+              <>
+                <Link href="/dashboard" className="rounded-xl border border-cyan-300/20 bg-cyan-300/10 px-3 py-2 text-xs font-semibold text-cyan-100 sm:text-sm">
+                  ₹{user.wallet_balance || 0}
                 </Link>
-              )}
-              <button onClick={handleLogout} className="p-2 rounded-lg text-gray-400 hover:text-red-400 hover:bg-gray-800 transition" title="Logout">
-                <LogOut className="w-4 h-4" />
-              </button>
-            </>
-          ) : (
-            <Link href="/login" className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-cyan-500 text-gray-950 font-semibold hover:bg-cyan-400 transition">
-              <LogIn className="w-4 h-4" />
-              <span>Login</span>
+                {user.role === "admin" && (
+                  <Link href="/admin" aria-label="Admin panel" className="rounded-lg p-2 text-cyan-200 hover:bg-white/5">
+                    <ShieldCheck className="h-4 w-4" />
+                  </Link>
+                )}
+                <button onClick={handleLogout} aria-label="Log out" className="rounded-lg p-2 text-slate-400 hover:bg-white/5 hover:text-rose-300">
+                  <LogOut className="h-4 w-4" />
+                </button>
+              </>
+            ) : (
+              <Link href="/login" className="inline-flex items-center gap-2 rounded-xl bg-cyan-300 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-cyan-200">
+                <LogIn className="h-4 w-4" /><span>Log in</span>
+              </Link>
+            )}
+          </div>
+        </nav>
+      </header>
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-white/10 bg-slate-950/95 px-2 pb-[max(.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-xl md:hidden" aria-label="Mobile navigation">
+        {mobileItems.map(({ href, label, Icon }) => {
+          const active = pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
+          return (
+            <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg text-[11px] font-medium ${active ? "text-cyan-200" : "text-slate-500"}`}>
+              <Icon className="h-[18px] w-[18px]" />
+              {label}
             </Link>
-          )}
-        </div>
-      </div>
-    </nav>
+          );
+        })}
+      </nav>
+    </>
   );
 }

@@ -26,7 +26,7 @@ export async function GET(
     const user = await env.DB.prepare("SELECT is_blocked FROM users WHERE id = ?")
       .bind(session.id)
       .first<{ is_blocked: number }>();
-    if (!user || user.is_blocked === 1) {
+    if (!user || user.is_blocked !== 0) {
       return NextResponse.json({ error: "This account cannot download notes." }, { status: 403 });
     }
 

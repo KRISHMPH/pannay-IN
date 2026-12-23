@@ -16,6 +16,15 @@ async function hmacSign(data: string, secret: string): Promise<string> {
   return Buffer.from(sig).toString("base64url");
 }
 
+function constantTimeEqual(provided: string, expected: string): boolean {
+  const left = new TextEncoder().encode(provided);
+  const right = new TextEncoder().encode(expected);
+  if (left.length !== right.length) return false;
+  let mismatch = 0;
+  for (let index = 0; index < left.length; index += 1) mismatch |= left[index] ^ right[index];
+  return mismatch === 0;
+}
+
 export async function hashPassword(password: string): Promise<string> {
   const enc = new TextEncoder();
   const hash = await crypto.subtle.digest("SHA-256", enc.encode(password + "_pannay_salt_v1"));
@@ -33,7 +42,7 @@ export async function verifySessionToken(token: string, secret?: string) {
   if (parts.length !== 2) return null;
   const [data, sig] = parts;
   const expectedSig = await hmacSign(data, secret || DEFAULT_SECRET);
-  if (sig !== expectedSig) return null;
+  if (!constantTimeEqual(sig, expectedSig)) return null;
   try {
     const parsed = JSON.parse(Buffer.from(data, "base64url").toString("utf-8"));
     if (parsed.exp && Date.now() > parsed.exp) return null;

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getEnv } from "@/lib/cloudflare";
 import { hashPassword, createSessionToken, setSessionCookie } from "@/lib/auth";
+import { creditReferralMilestone } from "@/lib/referrals";
 
 export async function POST(req: Request) {
   try {
@@ -30,6 +31,12 @@ export async function POST(req: Request) {
     if (existing) {
       return NextResponse.json({ error: "Ye email pehle se registered hai." }, { status: 409 });
     }
+    const normalizedPhone = typeof phone === "string" ? phone.trim() : "";
+    const duplicatePhone = normalizedPhone
+      ? await env.DB.prepare("SELECT id FROM users WHERE phone = ?")
+          .bind(normalizedPhone)
+          .first<{ id: string }>()
+      : null;
 
     const id = crypto.randomUUID();
     const password_hash = await hashPassword(password);
@@ -38,14 +45,23 @@ export async function POST(req: Request) {
     await env.DB.prepare(
       "INSERT INTO users (id, full_name, phone, email, password_hash, referral_code, referred_by, wallet_balance) VALUES (?, ?, ?, ?, ?, ?, ?, 0)"
     )
-      .bind(id, full_name, phone || null, email.toLowerCase(), password_hash, referral_code, referred_by || null)
+      .bind(
+        id,
+        full_name.trim(),
+        normalizedPhone || null,
+        email.toLowerCase(),
+        password_hash,
+        referral_code,
+        duplicatePhone ? null : (typeof referred_by === "string" ? referred_by.trim().toUpperCase() || null : null)
+      )
       .run();
 
-    // Credit Rs 10 referral bonus to referrer if valid
-    if (typeof referred_by === "string" && referred_by.trim()) {
-      await env.DB.prepare("UPDATE users SET wallet_balance = wallet_balance + 10 WHERE referral_code = ?")
-        .bind(referred_by.trim().toUpperCase())
-        .run();
+    if (!duplicatePhone && typeof referred_by === "string" && referred_by.trim()) {
+      try {
+        await creditReferralMilestone(env.DB, { referredUserId: id, milestone: "signup" });
+      } catch (error) {
+        console.error("Unable to credit signup referral milestone", error);
+      }
     }
 
     const token = await createSessionToken({ id, email: email.toLowerCase(), full_name }, env.AUTH_SECRET);

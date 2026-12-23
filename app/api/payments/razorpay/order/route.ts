@@ -39,7 +39,7 @@ export async function POST(req: Request) {
     const user = await env.DB.prepare(
       "SELECT is_blocked, full_name, email, phone FROM users WHERE id = ?"
     ).bind(session.id).first<UserRow>();
-    if (!user || user.is_blocked === 1) {
+    if (!user || user.is_blocked !== 0) {
       return NextResponse.json({ error: "This account cannot place orders." }, { status: 403 });
     }
 

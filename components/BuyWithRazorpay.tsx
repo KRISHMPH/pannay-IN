@@ -64,10 +64,12 @@ export default function BuyWithRazorpay({
   noteId,
   noteTitle,
   price,
+  returnTo = "/dashboard",
 }: {
   noteId: string;
   noteTitle: string;
   price: number;
+  returnTo?: string;
 }) {
   const router = useRouter();
   const [processing, setProcessing] = useState(false);
@@ -93,7 +95,7 @@ export default function BuyWithRazorpay({
         buyer?: { name?: string; email?: string; phone?: string };
       };
       if (response.status === 401) {
-        router.push("/login");
+        router.push(`/login?next=${encodeURIComponent(returnTo)}`);
         return;
       }
       if (!response.ok || !data.orderId || !data.razorpayOrderId || !data.keyId) {
@@ -145,7 +147,7 @@ export default function BuyWithRazorpay({
       alert(error instanceof Error ? error.message : "Unable to start checkout.");
       setProcessing(false);
     }
-  }, [noteId, noteTitle, processing, router]);
+  }, [noteId, noteTitle, processing, returnTo, router]);
 
   if (price < 1) {
     return (

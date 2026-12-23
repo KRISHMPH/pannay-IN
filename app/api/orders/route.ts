@@ -12,6 +12,7 @@ export async function GET() {
 
     const purchased = await env.DB.prepare(
       `SELECT orders.id as order_id, orders.amount, orders.status, orders.created_at,
+              orders.download_count, orders.download_limit,
               notes.id as note_id, notes.title, notes.description
        FROM orders
        JOIN notes ON orders.note_id = notes.id
@@ -22,7 +23,7 @@ export async function GET() {
       .all();
 
     const uploaded = await env.DB.prepare(
-      "SELECT id, title, price, created_at FROM notes WHERE seller_id = ? ORDER BY created_at DESC"
+      "SELECT id, title, price, status, rejection_reason, category, created_at FROM notes WHERE seller_id = ? ORDER BY created_at DESC"
     )
       .bind(session.id)
       .all();

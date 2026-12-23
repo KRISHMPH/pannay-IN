@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { logAdminAction, requireAdmin } from "@/lib/admin";
+import { settleOrderPaid } from "@/lib/razorpay";
 
 interface OrderSeller {
   seller_id: string;
@@ -34,19 +35,9 @@ export async function PATCH(
       ).bind(id).first<OrderSeller>();
       if (!order) return NextResponse.json({ error: "Order not found." }, { status: 404 });
 
-      const results = await access.env.DB.batch([
-        access.env.DB.prepare(
-          "UPDATE orders SET status = 'paid', payment_ref = COALESCE(?, payment_ref) WHERE id = ? AND status != 'paid'"
-        ).bind(payment_ref ?? null, id),
-        access.env.DB.prepare(
-          `UPDATE users
-           SET wallet_balance = wallet_balance + (SELECT CAST(ROUND(amount * 0.8) AS INTEGER) FROM orders WHERE id = ?)
-           WHERE id = ? AND changes() > 0`
-        ).bind(id, order.seller_id),
-      ]);
-      if ((results[0]?.meta.changes ?? 0) === 0) {
-        return NextResponse.json({ error: "Order is already paid or could not be updated." }, { status: 409 });
-      }
+      const paymentReference =
+        typeof payment_ref === "string" && payment_ref.length > 0 ? payment_ref : null;
+      await settleOrderPaid(access.env, id, order.amount, order.seller_id, paymentReference);
       await logAdminAction(access.env.DB, access.admin.id, "mark_paid", "order", id, payment_ref ? `payment_ref=${payment_ref}` : undefined);
       return NextResponse.json({ success: true });
     }

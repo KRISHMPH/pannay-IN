@@ -35,8 +35,12 @@ CREATE TABLE IF NOT EXISTS orders (
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   payment_ref TEXT,
   download_count INTEGER NOT NULL DEFAULT 0,
-  download_limit INTEGER NOT NULL DEFAULT 5
+  download_limit INTEGER NOT NULL DEFAULT 5,
+  razorpay_order_id TEXT,
+  seller_credited INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_razorpay_order_id ON orders(razorpay_order_id);
 
 CREATE TABLE IF NOT EXISTS payout_requests (
   id TEXT PRIMARY KEY,

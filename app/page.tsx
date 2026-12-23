@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { FileText, ShieldCheck, IndianRupee, Search } from "lucide-react";
+import BuyWithRazorpay from "@/components/BuyWithRazorpay";
 
 interface NoteCard {
   id: string;
@@ -16,16 +16,10 @@ interface NotesResponse {
   notes?: NoteCard[];
 }
 
-interface OrderResponse {
-  error?: string;
-}
-
 export default function HomePage() {
   const [notes, setNotes] = useState<NoteCard[]>([]);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
-  const [buyingId, setBuyingId] = useState<string | null>(null);
-  const router = useRouter();
 
   useEffect(() => {
     fetch("/api/notes")
@@ -33,30 +27,6 @@ export default function HomePage() {
       .then((d) => setNotes(d.notes || []))
       .finally(() => setLoading(false));
   }, []);
-
-  async function handleBuy(noteId: string) {
-    setBuyingId(noteId);
-    try {
-      const res = await fetch("/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ note_id: noteId }),
-      });
-      const data = (await res.json()) as OrderResponse;
-      if (res.status === 401) {
-        router.push("/login");
-        return;
-      }
-      if (!res.ok) {
-        alert(data.error || "Order failed");
-        return;
-      }
-      alert("Note unlocked! Dashboard se watermarked PDF download kar lo.");
-      router.push("/dashboard");
-    } finally {
-      setBuyingId(null);
-    }
-  }
 
   const filtered = notes.filter(
     (n) =>
@@ -118,13 +88,7 @@ export default function HomePage() {
                   <p className="text-xs text-gray-500">By {note.seller_name || "Pannay Creator"}</p>
                 </div>
 
-                <button
-                  onClick={() => handleBuy(note.id)}
-                  disabled={buyingId === note.id}
-                  className="w-full py-2.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-gray-950 font-semibold text-sm transition disabled:opacity-50"
-                >
-                  {buyingId === note.id ? "Processing..." : note.price === 0 ? "Unlock Free PDF" : `Buy for ₹${note.price}`}
-                </button>
+                <BuyWithRazorpay noteId={note.id} noteTitle={note.title} price={note.price} />
               </div>
             ))}
           </div>

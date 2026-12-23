@@ -1,4 +1,6 @@
 import type { CloudflareEnv } from "@/lib/cloudflare";
+import { creditPurchaseReferralMilestones } from "@/lib/referrals";
+import { SITE_CONFIG } from "@/lib/site-config";
 
 export interface RazorpayOrderResult {
   id: string;
@@ -68,7 +70,7 @@ export async function settleOrderPaid(
   sellerId: string,
   paymentRef: string | null
 ): Promise<void> {
-  const sellerShare = Math.round(amount * 0.8);
+  const sellerShare = Math.round(amount * SITE_CONFIG.SELLER_SHARE_PERCENT / 100);
   await env.DB.batch([
     env.DB.prepare(
       "UPDATE orders SET status = 'paid', payment_ref = COALESCE(?, payment_ref) WHERE id = ? AND status IN ('pending', 'failed')"
@@ -80,4 +82,12 @@ export async function settleOrderPaid(
       "UPDATE orders SET seller_credited = 1 WHERE id = ? AND status = 'paid' AND seller_credited = 0"
     ).bind(orderId),
   ]);
+  try {
+    const order = await env.DB.prepare(
+      "SELECT buyer_id FROM orders WHERE id = ? AND status = 'paid'"
+    ).bind(orderId).first<{ buyer_id: string }>();
+    if (order) await creditPurchaseReferralMilestones(env.DB, order.buyer_id, orderId);
+  } catch (error) {
+    console.error("Unable to credit referral purchase milestone", error);
+  }
 }
